@@ -49,3 +49,12 @@ jobs:
           gh issue create --title "✅ Oracle VM 생성 완료" \
             --body "claude-vm 인스턴스가 있습니다. Oracle 콘솔 > Compute > Instances 에서 Public IP를 확인하세요. 이 워크플로는 자동으로 꺼졌습니다." || true
           gh workflow disable oci-retry.yml
+      - name: Chain next run
+        # 예약 실행이 불안정해서, 수동/연쇄 실행은 끝나면 약 4분 뒤 다음 실행을 직접 건다.
+        # (예약 실행은 별도 백업이라 연쇄하지 않음 → 동시에 여러 줄기가 생기지 않음)
+        if: success() && steps.launch.outputs.done != 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 240
+          gh workflow run oci-retry.yml --ref main
