@@ -1,0 +1,7 @@
+#cloud-config
+# Claude Code만 설치 (Syncthing은 나중에 setup.sh 등으로 추가)
+package_update: true
+packages: [curl, git, tmux]
+runcmd:
+  - su - ubuntu -c 'curl -fsSL https://claude.ai/install.sh | bash'
+  - su - ubuntu -c 'grep -q ".local/bin" ~/.bashrc || echo "export PATH=\$HOME/.local/bin:\$PATH" >> ~/.bashrc'

@@ -1,0 +1,50 @@
+name: oci-retry
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # 10분마다 (GitHub 사정에 따라 지연될 수 있음)
+  workflow_dispatch:          # 수동 실행 버튼
+permissions:
+  contents: read
+  issues: write               # 성공 시 알림용 이슈 생성
+  actions: write              # 성공 시 이 워크플로를 스스로 끄기
+concurrency:
+  group: oci-launch
+  cancel-in-progress: false
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OCI CLI
+        run: pipx install oci-cli
+      - name: Configure OCI CLI
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SSH_PUBKEYS: ${{ secrets.SSH_PUBKEYS }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem && chmod 600 ~/.oci/key.pem
+          printf '[DEFAULT]\nuser=%s\nfingerprint=%s\ntenancy=%s\nregion=%s\nkey_file=%s\n' \
+            "$OCI_USER" "$OCI_FINGERPRINT" "$OCI_TENANCY" "$OCI_REGION" "$HOME/.oci/key.pem" > ~/.oci/config
+          chmod 600 ~/.oci/config
+          printf '%s\n' "$SSH_PUBKEYS" | sed '/^[[:space:]]*$/d' > pubkeys.txt
+      - name: Try to launch VM
+        id: launch
+        env:
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+        run: bash scripts/launch.sh
+      - name: Notify and stop
+        if: steps.launch.outputs.done == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "✅ Oracle VM 생성 완료" \
+            --body "claude-vm 인스턴스가 있습니다. Oracle 콘솔 > Compute > Instances 에서 Public IP를 확인하세요. 이 워크플로는 자동으로 꺼졌습니다." || true
+          gh workflow disable oci-retry.yml
