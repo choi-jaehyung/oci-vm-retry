@@ -16,8 +16,9 @@ jobs:
     timeout-minutes: 15
     env:
       OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+      SUPPRESS_LABEL_WARNING: "True"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install OCI CLI
         run: pipx install oci-cli
       - name: Configure OCI CLI
